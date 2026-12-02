@@ -3,8 +3,16 @@ from typing import Literal
 from fastapi import APIRouter, Response
 from app.api.calls import CallJoin, CallStatus
 from app.api.deps import DB, Actor
-from app.schemas.meeting import MeetingIn, MeetingOut, MessageIn, MessageOut, Person, TranscriptOut
-from app.services import calls, meetings, transcripts
+from app.schemas.meeting import (
+    GuestOut,
+    MeetingIn,
+    MeetingOut,
+    MessageIn,
+    MessageOut,
+    Person,
+    TranscriptOut,
+)
+from app.services import calls, guests, meetings, transcripts
 
 Scope = Literal["one", "following", "all"]
 
@@ -73,3 +81,31 @@ def call_status(id: int, db: DB, actor: Actor):
 @router.post("/{id}/call/join", response_model=CallJoin)
 def call_join(id: int, db: DB, actor: Actor):
     return calls.meeting_join(db, actor, id)
+
+
+@router.post("/{id}/guest-link", response_model=MeetingOut)
+def guest_link_on(id: int, db: DB, actor: Actor, renew: bool = False):
+    """Turns on the public guest link (renew=true replaces it with a new one)."""
+    return guests.turn_on(db, actor, id, renew)
+
+
+@router.delete("/{id}/guest-link", response_model=MeetingOut)
+def guest_link_off(id: int, db: DB, actor: Actor):
+    return guests.turn_off(db, actor, id)
+
+
+@router.get("/{id}/guests", response_model=list[GuestOut])
+def lobby(id: int, db: DB, actor: Actor):
+    """Guests waiting to be let in, and the ones already admitted."""
+    return guests.lobby(db, actor, id)
+
+
+@router.post("/{id}/guests/{guest_id}/admit", response_model=GuestOut)
+def admit_guest(id: int, guest_id: int, db: DB, actor: Actor):
+    return guests.admit(db, actor, id, guest_id)
+
+
+@router.post("/{id}/guests/{guest_id}/deny", response_model=GuestOut)
+def deny_guest(id: int, guest_id: int, db: DB, actor: Actor):
+    """Turns a waiting guest away, or removes an admitted guest from the call."""
+    return guests.deny(db, actor, id, guest_id)

@@ -145,6 +145,8 @@ class MeetingOut(BaseModel):
     series_id: str | None = None
     repeat: str | None = None
     repeat_until: date | None = None
+    # The public guest link's code (/join/<code>), or None when it is off.
+    guest_code: str | None = None
     created_at: datetime
 
     @field_validator("starts_at", "ends_at", "created_at")
@@ -153,3 +155,74 @@ class MeetingOut(BaseModel):
         # Stored in UTC; some databases hand it back without the zone, and a
         # browser would then read it as local time.
         return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def _as_utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+class GuestOut(BaseModel):
+    """A guest in a meeting's lobby, as the organizer sees them."""
+
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    name: str
+    # PENDING (waiting), ADMITTED, DENIED or CANCELLED.
+    status: str
+    created_at: datetime
+
+    @field_validator("created_at")
+    @classmethod
+    def _utc(cls, value: datetime) -> datetime:
+        return _as_utc(value)
+
+
+class GuestMeetingOut(BaseModel):
+    """What the public join page shows: no agenda, people or project."""
+
+    title: str
+    organizer: str
+    starts_at: datetime
+    ends_at: datetime
+    # EARLY (opens 15 minutes before the start), OPEN, or ENDED.
+    state: str
+    calls_enabled: bool
+
+    @field_validator("starts_at", "ends_at")
+    @classmethod
+    def _utc(cls, value: datetime) -> datetime:
+        return _as_utc(value)
+
+
+class GuestAsk(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if not value:
+            raise ValueError("Enter your name")
+        return value
+
+
+class GuestTicket(BaseModel):
+    """The guest's request; the key proves it is theirs and is shown only once."""
+
+    id: int
+    key: str
+    status: str
+
+
+class GuestJoin(BaseModel):
+    url: str
+    token: str
+    room: str
+
+
+class GuestCheck(BaseModel):
+    # PENDING, ADMITTED, DENIED, CANCELLED, or ENDED (meeting over or link turned off).
+    status: str
+    join: GuestJoin | None = None

@@ -21,6 +21,7 @@ import { api, errorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { CallTarget } from './call-context';
 import { CallTools } from './call-tools';
+import { CallLobby } from '@/components/calendar/guest-lobby';
 
 type Join = { url: string; token: string; room: string };
 
@@ -197,7 +198,12 @@ export default function CallRoom({
           <CallTools target={target} mini={mini}>
             {(tools, overlay) => (
               <>
-                {header(tools)}
+                {header(
+                  <>
+                    {target.kind === 'meeting' && <CallLobby meetingId={target.id} mini={mini} />}
+                    {tools}
+                  </>,
+                )}
                 <div className="relative min-h-0 flex-1">
                   {mini ? <MiniStage /> : <VideoConference />}
                   {overlay}
