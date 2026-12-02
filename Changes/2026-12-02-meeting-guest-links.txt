@@ -1,0 +1,130 @@
+================================================================================
+Zeno TeamSuite — Change Summary
+Date: 2026-12-02
+Topic: Public guest links for meetings (outside people join after approval,
+       like Google Meet / Zoom)
+App: Zeno TeamSuite (frontend Next.js + backend FastAPI + LiveKit)
+================================================================================
+
+1. A meeting's organizer (or an admin) can create a public "guest link".
+2. Anyone with the link, including people outside the company with no
+   account, can open it, type their name and press "Ask to join".
+3. They wait in a lobby until the organizer or an admin presses Admit. Then
+   they join the meeting's video call. Deny turns them away.
+4. An admitted guest can be removed from the call at any time.
+
+Who can do what:
+  - Organizer and admins: create the link, make a new link, turn it off,
+    admit / deny / remove guests.
+  - Invited employees: can see and copy the link to pass it on, but cannot
+    admit guests.
+  - Guests: no sign-in. They see only the meeting title, date/time and the
+    organizer's name (not the agenda, attendees or project).
+
+
+--------------------------------------------------------------------------------
+1) GUEST LINK IN MEETING DETAILS
+--------------------------------------------------------------------------------
+Page name : Calendar → open a meeting → Details tab → "Guests" section
+Route     : /calendar
+Files:
+  - frontend/src/components/calendar/guest-lobby.tsx   (new)
+  - frontend/src/components/calendar/meeting-ui.tsx
+  - backend/app/services/guests.py   (new)
+  - backend/app/api/meetings.py
+  - backend/app/migrations/versions/p0i4_meeting_guests.py   (DB migration)
+
+What changed:
+  - Organizer/admin sees "Create guest link". After pressing it, the link
+    (https://<site>/join/<code>) appears with a Copy button.
+  - "New link" replaces the link; the old link stops working.
+  - "Turn off" disables the link; anyone still waiting is turned away.
+  - Below the link: the lobby list.
+      Waiting · N  → each name with Admit and Deny
+      Admitted · N → each name with Remove
+    The list refreshes every 4 seconds.
+  - Repeating meetings: every date in the series uses the same link. The link
+    always opens the current (or next) date.
+  - The organizer gets a bell notification when a guest asks to join.
+
+
+--------------------------------------------------------------------------------
+2) GUESTS BUTTON INSIDE THE CALL
+--------------------------------------------------------------------------------
+Page name : Meeting video call (full screen and minimized)
+Route     : any page (the call window floats over the app)
+Files:
+  - frontend/src/components/chat/call-room.tsx
+  - frontend/src/components/calendar/guest-lobby.tsx
+
+What changed:
+  - For the organizer/admin, when the meeting has a guest link, the call
+    header shows a "Guests" button with an orange count of people waiting.
+  - When someone new starts waiting, a pop-up says "<name> is asking to
+    join" with a "Review" button that opens the list (Admit / Deny / Remove).
+  - In the minimized call window, only the orange count is shown.
+  - "Copy guest link" at the bottom of the Guests list.
+
+
+--------------------------------------------------------------------------------
+3) PUBLIC JOIN PAGE (FOR GUESTS)
+--------------------------------------------------------------------------------
+Page name : Join meeting (public, no sign-in)
+Route     : /join/<code>
+Files:
+  - frontend/src/app/join/[code]/page.tsx   (new)
+  - frontend/src/components/calendar/guest-call.tsx   (new)
+  - frontend/src/lib/guest.ts   (new)
+  - backend/app/api/guests.py   (new)
+
+What changed:
+  - Shows meeting title, date/time and "Hosted by <organizer>".
+  - Guest enters their name (required, up to 60 characters), checks camera
+    and microphone, then presses "Ask to join".
+  - "Asking to join…" screen with Cancel, until the host decides.
+  - Admitted → joins the call (video, audio, screen share, LiveKit chat).
+    Guests appear in the call as "<name> (guest)". They cannot Record.
+  - Denied or removed → "You were not let in".
+  - Leaving the call → "You left the call" with Rejoin (works while still
+    admitted). A connection problem → "Could not connect to the call" with
+    Try again.
+  - Reloading the page while waiting keeps the guest's place in the lobby.
+
+Timing rules:
+  - The lobby opens 15 minutes before the start (same as the Join button).
+    Earlier, the page says it has not opened yet and opens by itself later.
+  - It closes 2 hours after the meeting's end time ("This meeting has
+    ended").
+  - A waiting guest who closes the page disappears from the host's list
+    after about 45 seconds.
+  - At most 20 people can wait at once per meeting.
+
+
+--------------------------------------------------------------------------------
+TEST HINTS
+--------------------------------------------------------------------------------
+Positive:
+  - Organizer creates a link, opens it in a private/incognito window, asks to
+    join as "Jane" → organizer sees Jane under Waiting (details + call) →
+    Admit → Jane joins the call and appears as "Jane (guest)".
+  - Organizer gets a bell notification "Jane (guest) is asking to join …".
+  - Admin (not organizer) can create the link and admit guests.
+  - Remove an admitted guest → they drop out of the call and cannot rejoin.
+  - Repeating meeting: link created on one date shows on all dates; on a
+    later day the same link opens that day's meeting.
+  - Reload the guest page while waiting → still waiting, not asked again.
+
+Negative:
+  - Invited employee (not organizer/admin): no Create / Turn off / Admit
+    buttons; they only see and copy the link.
+  - Deny → guest sees "You were not let in".
+  - "New link" → the old link shows "This link does not work".
+  - "Turn off" → link shows "This link does not work"; waiting guests are
+    turned away.
+  - Open the link more than 15 minutes before the start → "not opened yet".
+  - Open the link more than 2 hours after the end → "This meeting has ended".
+  - Empty name → Ask to join stays disabled.
+  - Cancelled meeting → link no longer works.
+
+Deploy note: includes a database migration (p0i4_meeting_guests). No new
+server settings or ports; it uses the existing LiveKit setup.

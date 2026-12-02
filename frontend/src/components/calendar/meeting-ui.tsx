@@ -10,6 +10,7 @@ import { Field, Input, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Tabs } from '@/components/ui/controls';
 import { MeetingChat } from './meeting-chat';
+import { GuestLinkSection } from './guest-lobby';
 import { Avatar, AvatarStack, Badge, ProjectMark } from '@/components/ui/display';
 import { useCall, sameCall } from '@/components/chat/call-context';
 import { useData, useMe, useProjects } from '@/hooks/data';
@@ -230,6 +231,7 @@ export function MeetingDetails({
             ))}
           </ul>
         </div>
+        <GuestLinkSection meeting={meeting} />
         {!joinable(meeting) && (
           <p className="text-xs text-ink-3">Join is highlighted from 15 minutes before the start; you can open the call any time.</p>
         )}

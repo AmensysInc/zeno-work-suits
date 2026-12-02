@@ -36,9 +36,35 @@ class Meeting(Timestamps, Base):
     series_id: Mapped[str | None] = mapped_column(String(36), index=True)
     repeat: Mapped[str | None] = mapped_column(String(20))
     repeat_until: Mapped[date | None] = mapped_column(Date)
+    # The public guest link (/join/<code>); every date of a series shares it.
+    guest_code: Mapped[str | None] = mapped_column(String(32), index=True)
     organizer = relationship("User", foreign_keys=[organizer_id])
     project = relationship("Project")
     attendees = relationship("User", secondary=meeting_attendees, order_by="User.first_name")
+
+
+class MeetingGuest(Timestamps, Base):
+    """Someone outside the company asking to join a meeting through its guest link.
+
+    They wait in the lobby (PENDING) until the organizer or an admin admits or
+    denies them. The guest's browser holds a secret key; only its hash is kept.
+    """
+
+    __tablename__ = "meeting_guests"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    meeting_id: Mapped[int] = mapped_column(
+        ForeignKey("meetings.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(80))
+    key_hash: Mapped[str] = mapped_column(String(64))
+    # PENDING, ADMITTED, DENIED (also when removed from the call), CANCELLED by the guest.
+    status: Mapped[str] = mapped_column(String(20), default="PENDING")
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    decided_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_by = relationship("User")
 
 
 class MeetingMessage(Timestamps, Base):

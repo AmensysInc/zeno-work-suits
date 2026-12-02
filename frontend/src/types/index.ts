@@ -546,6 +546,16 @@ export interface Meeting {
   repeat: MeetingRepeat | null;
   /** YYYY-MM-DD */
   repeat_until: string | null;
+  /** The public guest link's code (/join/<code>), or null when it is off. */
+  guest_code: string | null;
+}
+
+/** Someone outside the company asking to join a meeting through its guest link. */
+export interface MeetingGuest {
+  id: number;
+  name: string;
+  status: 'PENDING' | 'ADMITTED' | 'DENIED' | 'CANCELLED';
+  created_at: string;
 }
 
 /** Something that happened that the signed-in person should hear about. */
