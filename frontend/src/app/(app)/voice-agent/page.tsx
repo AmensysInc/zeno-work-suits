@@ -184,15 +184,16 @@ function LiveView({
   final: LiveToken[];
   pending: LiveToken[];
 }) {
-  const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const parts = useMemo(() => markedSegments(final, pending), [final, pending]);
   useEffect(() => {
-    // Recent browsers return a Promise from scrollIntoView; effects must not.
-    end.current?.scrollIntoView({ block: 'end' });
+    // Follow the newest words inside the box only; scrollIntoView would also drag the page down.
+    if (box.current) box.current.scrollTop = box.current.scrollHeight;
   }, [parts]);
   return (
     <div
-      className="scrollbar-thin h-[300px] overflow-y-auto whitespace-pre-wrap rounded-lg border border-line bg-surface px-3.5 py-3 text-[14px] leading-relaxed"
+      ref={box}
+      className="scrollbar-thin h-[200px] overflow-y-auto whitespace-pre-wrap rounded-lg border border-line bg-surface px-3.5 py-3 text-[14px] leading-relaxed"
       aria-live="polite"
     >
       {base && (
@@ -224,7 +225,6 @@ function LiveView({
           </span>
         </span>
       ))}
-      <div ref={end} />
     </div>
   );
 }
@@ -608,14 +608,14 @@ export default function SpeechToTextPage() {
             ) : (
               <Textarea
                 aria-label="Transcript"
-                rows={12}
+                rows={8}
                 placeholder="Your spoken words appear here in real time. You can edit them before saving."
                 value={text}
                 onChange={(e) => {
                   setText(e.target.value);
                   setDirty(true);
                 }}
-                className="min-h-[300px] text-[14px] leading-relaxed"
+                className="scrollbar-thin h-[200px] max-h-[60vh] min-h-[120px] text-[14px] leading-relaxed"
               />
             )}
             <div className="flex flex-wrap items-center gap-2">
