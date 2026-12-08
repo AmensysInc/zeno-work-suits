@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Response
+from datetime import date
+from fastapi import APIRouter, HTTPException, Query, Response
 from sqlalchemy import func, select, or_
 from sqlalchemy.orm import selectinload
 from app.api.deps import DB, Actor
@@ -25,7 +26,19 @@ _ISSUE_OUT = (
 
 @router.get("", response_model=list[IssueOut])
 def index(
-    db: DB, actor: Actor, project_id: int | None = None, q: str = "", mine: bool = False
+    db: DB,
+    actor: Actor,
+    project_id: int | None = None,
+    q: str = "",
+    mine: bool = False,
+    # Workspace search: a user id or "none" for unassigned.
+    assignee: str = "",
+    reporter_id: int | None = None,
+    status: list[str] = Query(default=[]),
+    # A sprint id or "none" for the backlog.
+    sprint: str = "",
+    due_from: date | None = None,
+    due_to: date | None = None,
 ):
     query = (
         select(Issue)
@@ -48,6 +61,29 @@ def index(
                 Issue.assignees.any(id=actor.id),
             )
         )
+    if assignee == "none":
+        query = query.where(Issue.assignee_id.is_(None), ~Issue.assignees.any())
+    elif assignee:
+        if not assignee.isdigit():
+            raise HTTPException(422, "assignee must be a user id or none")
+        uid = int(assignee)
+        query = query.where(
+            or_(Issue.assignee_id == uid, Issue.assignees.any(id=uid))
+        )
+    if reporter_id:
+        query = query.where(Issue.reporter_id == reporter_id)
+    if status:
+        query = query.where(Issue.status.in_(status))
+    if sprint == "none":
+        query = query.where(Issue.sprint_id.is_(None))
+    elif sprint:
+        if not sprint.isdigit():
+            raise HTTPException(422, "sprint must be a sprint id or none")
+        query = query.where(Issue.sprint_id == int(sprint))
+    if due_from:
+        query = query.where(Issue.due_date >= due_from)
+    if due_to:
+        query = query.where(Issue.due_date <= due_to)
     items = db.scalars(query.order_by(Issue.order_index, Issue.id)).all()
     # When each finished issue was last moved to Done, as the reports count it.
     done_ids = [i.id for i in items if i.status == "DONE"]
