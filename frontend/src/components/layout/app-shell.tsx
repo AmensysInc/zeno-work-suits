@@ -17,6 +17,7 @@ import {
   Kanban,
   LayoutGrid,
   List,
+  ListFilter,
   LogOut,
   MessageSquare,
   Mic,
@@ -248,7 +249,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
     { name: 'Automations', href: '/automations', icon: <Zap /> },
     { name: 'GitHub', href: withProject('/github'), icon: <GithubIcon /> },
     { name: 'Speech to text', href: '/voice-agent', icon: <Mic /> },
-    ...(me.data?.role === 'ADMIN' ? [{ name: 'People', href: '/admin/users', icon: <Users /> }] : []),
+    ...(me.data?.role === 'ADMIN'
+      ? [
+          { name: 'All issues', href: '/admin/issues', icon: <ListFilter /> },
+          { name: 'People', href: '/admin/users', icon: <Users /> },
+        ]
+      : []),
   ];
   const section = (title: string, items: Item[]) =>
     items.length ? (

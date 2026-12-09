@@ -12,8 +12,9 @@ import { Avatar, AvatarStack, State } from '@/components/ui/display';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { Select } from '@/components/ui/select';
-import { IssueKey, PriorityLabel, StatusLabel, TypeIcon } from '@/components/ui/glyphs';
+import { IssueKey, StatusLabel, TypeIcon } from '@/components/ui/glyphs';
 import { Table, Td, Th, Tr } from '@/components/ui/table';
+import { cn, shortDate } from '@/lib/utils';
 import WorkItemFilters, { useFilters } from '@/components/issues/filters';
 import BulkActions from '@/components/issues/bulk-actions';
 
@@ -22,10 +23,17 @@ const sorts: Record<string, [string, (a: Issue, b: Issue) => number]> = {
   updated: ['Recently updated', (a, b) => b.updated_at.localeCompare(a.updated_at)],
   created: ['Newest', (a, b) => b.id - a.id],
   priority: ['Priority', (a, b) => priorities.indexOf(b.priority) - priorities.indexOf(a.priority)],
+  due: ['Due date', (a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999') || a.id - b.id],
   status: ['Status', (a, b) => statuses.indexOf(a.status) - statuses.indexOf(b.status)],
   points: ['Story points', (a, b) => b.story_points - a.story_points],
 };
 const PAGE = 50;
+
+/** Today as YYYY-MM-DD in local time, to compare with due dates. */
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 export default function WorkItemsPage() {
   const pid = Number(useParams<{ projectId: string }>().projectId);
@@ -43,6 +51,7 @@ export default function WorkItemsPage() {
   const shown = issues.filter(filters.matches).sort(sorts[sort][1]);
   const pages = Math.ceil(shown.length / PAGE);
   const rows = shown.slice(page * PAGE, page * PAGE + PAGE);
+  const now = today();
   const allOnPage = rows.length > 0 && rows.every((i) => selected.has(i.id));
   const toggle = (id: number) =>
     setSelected((s) => {
@@ -102,9 +111,9 @@ export default function WorkItemsPage() {
                 <Th className="w-28">Key</Th>
                 <Th>Summary</Th>
                 <Th className="w-32">Status</Th>
-                <Th className="w-28">Priority</Th>
                 <Th className="w-40">Assignee</Th>
                 <Th className="w-28">Sprint</Th>
+                <Th className="w-28">Due</Th>
                 <Th className="w-28">Parent / Epic</Th>
                 <Th className="w-16 text-right">Points</Th>
               </tr>
@@ -129,9 +138,6 @@ export default function WorkItemsPage() {
                     <Td className="whitespace-nowrap text-ink-2">
                       <StatusLabel status={i.status} />
                     </Td>
-                    <Td className="whitespace-nowrap text-ink-2">
-                      <PriorityLabel priority={i.priority} />
-                    </Td>
                     <Td>
                       <span className="inline-flex items-center gap-2 whitespace-nowrap">
                         {(i.assignees?.length ?? 0) > 1 ? (
@@ -150,6 +156,15 @@ export default function WorkItemsPage() {
                       </span>
                     </Td>
                     <Td className="whitespace-nowrap text-[12.5px] text-ink-2">{sprints.data?.find((s) => s.id === i.sprint_id)?.name ?? (i.issue_type === 'EPIC' ? '—' : 'Backlog')}</Td>
+                    <Td
+                      className={cn(
+                        'tnum whitespace-nowrap text-[12.5px]',
+                        i.due_date && i.due_date < now && i.status !== 'DONE' ? 'font-medium text-red-600 dark:text-red-400' : 'text-ink-2',
+                      )}
+                      title={i.due_date && i.due_date < now && i.status !== 'DONE' ? 'Overdue' : undefined}
+                    >
+                      {i.due_date ? shortDate(i.due_date) : <span className="text-ink-4">—</span>}
+                    </Td>
                     <Td onClick={(e) => e.stopPropagation()}>
                       {parent ? (
                         <Link href={`/issues/${parent.id}`} className="hover:underline">

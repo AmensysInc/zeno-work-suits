@@ -1,12 +1,24 @@
 from fastapi import APIRouter, Response
 from sqlalchemy import select
 from app.api.deps import DB, Actor
-from app.models import Sprint
+from app.models import Project, Sprint
 from app.schemas.sprint import SprintIn, SprintOut, SprintCompleteIn
-from app.services.access import project_access
+from app.services.access import project_access, visible_projects
 from app.services import sprints
 
 router = APIRouter(tags=["Sprints"])
+
+
+@router.get("/sprints", response_model=list[SprintOut])
+def all_visible(db: DB, actor: Actor):
+    """Every sprint in the projects the caller can see, for workspace filters."""
+    return db.scalars(
+        select(Sprint)
+        .where(
+            Sprint.project_id.in_(visible_projects(actor).with_only_columns(Project.id))
+        )
+        .order_by(Sprint.project_id, Sprint.id.desc())
+    ).all()
 
 
 @router.get("/projects/{project_id}/sprints", response_model=list[SprintOut])

@@ -16,6 +16,8 @@ const config: NextConfig = {
   experimental: {
     // AI drafts and GitHub calls can take up to a couple of minutes.
     proxyTimeout: 300_000,
+    // Keep Next.js on releases that fix published security advisories.
+    agentUpgrade: 'security',
   },
 };
 

@@ -2,6 +2,9 @@ import os
 
 os.environ["JWT_SECRET"] = "tests-only-secret-not-for-production-use"
 os.environ["DATABASE_URL"] = "sqlite://"
+# Never send real email from tests, even when a developer's .env has a SendGrid key.
+os.environ["SENDGRID_API_KEY"] = ""
+os.environ["MAIL_FROM"] = ""
 import pytest
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
